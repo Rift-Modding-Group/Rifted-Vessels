@@ -82,6 +82,7 @@ public class ShipHelmController implements IShipForcesInducer, IShipMaintenanceP
     private int lastPhysicsTurnInput;
     private boolean slowingForwardMotion;
     private boolean slowingTurningMotion;
+    private Vec3d propulsionForce = Vec3d.ZERO;
 
     private ShipHelmController(@NotNull IPhysicsEntity ship) {
         this.world = ship.getWorld();
@@ -112,6 +113,15 @@ public class ShipHelmController implements IShipForcesInducer, IShipMaintenanceP
         if (worldControllers == null) return;
         worldControllers.remove(controller.shipUuid, controller);
         if (worldControllers.isEmpty()) CONTROLLERS_BY_WORLD.remove(controller.world);
+    }
+
+    @NotNull
+    public static synchronized Vec3d getPropulsionForce(@NotNull IPhysicsEntity ship) {
+        Map<UUID, ShipHelmController> worldControllers = CONTROLLERS_BY_WORLD.get(ship.getWorld());
+        if (worldControllers == null) return Vec3d.ZERO;
+        ShipHelmController controller = worldControllers.get(ship.getShipData().getUuid());
+        if (controller == null || !controller.manages(ship)) return Vec3d.ZERO;
+        return controller.propulsionForce;
     }
 
     public static void handleControlInput(@NotNull EntityPlayerMP player, int forward, int turn, int vertical, boolean stopControlling) {
@@ -349,6 +359,7 @@ public class ShipHelmController implements IShipForcesInducer, IShipMaintenanceP
     //---forces on the ship---
     @Override
     public void applyForces(@NotNull IShipForces forces) {
+        this.propulsionForce = Vec3d.ZERO;
         IPhysicsEntity forceShip = forces.getShip();
         IShipData shipData = forceShip.getShipData();
         if (!this.attached || this.ship != forceShip || this.aligning
@@ -504,7 +515,8 @@ public class ShipHelmController implements IShipForcesInducer, IShipMaintenanceP
         if (velocityInRequestedDirection >= maximumSpeed) return;
 
         double forceMagnitude = mass * RiftedVesselsConfig.shipHelmAcceleration;
-        forces.applyWorldForce(worldForward.scale(forceMagnitude));
+        this.propulsionForce = worldForward.scale(forceMagnitude);
+        forces.applyWorldForce(this.propulsionForce);
     }
 
     //apply left/right ship turning

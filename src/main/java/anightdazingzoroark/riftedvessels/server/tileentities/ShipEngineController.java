@@ -143,6 +143,10 @@ public class ShipEngineController implements IShipForcesInducer {
         double directionZ = linearVelocity.z() / horizontalSpeed;
         Vector3dc worldForce = forces.getWorldForce();
         double propulsionForce = worldForce.x() * directionX + worldForce.z() * directionZ;
+
+        //make sure water drag doesn't block propulsion
+        Vec3d helmForce = ShipHelmController.getPropulsionForce(forceShip);
+        propulsionForce = Math.max(propulsionForce, helmForce.x * directionX + helmForce.z * directionZ);
         if (propulsionForce < MINIMUM_PROPULSION_FORCE) return;
 
         double forceMagnitude = mass * configuredAcceleration * activeEngines;
